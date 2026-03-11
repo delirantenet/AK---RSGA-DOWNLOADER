@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+<title>AK-RSGA Downloader</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #05090f;
+    --panel: #0b1220;
+    --border: #1a2e4a;
+    --accent: #00d4ff;
+    --accent2: #ff6b00;
+    --green: #00ff88;
+    --text: #c8dff0;
+    --muted: #4a6a8a;
+    --glow: 0 0 20px rgba(0, 212, 255, 0.4);
+    --glow2: 0 0 20px rgba(255, 107, 0, 0.4);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-x: hidden;
+  }
+
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    animation: gridScroll 20s linear infinite;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  @keyframes gridScroll {
+    0%   { background-position: 0 0; }
+    100% { background-position: 40px 40px; }
+  }
+
+  /* Scanline overlay */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.08) 2px,
+      rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 420px;
+    padding: 0 16px 40px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+  }
+
+  /* Header */
+  .header {
+    width: 100%;
+    padding: 32px 0 8px;
+    text-align: center;
+  }
+
+  .header-icon {
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 16px;
+    border: 2px solid var(--accent);
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: var(--glow), inset 0 0 20px rgba(0,212,255,0.1);
+    animation: iconPulse 3s ease-in-out infinite;
+    font-size: 28px;
+  }
+
+  @keyframes iconPulse {
+    0%, 100% { box-shadow: var(--glow), inset 0 0 20px rgba(0,212,255,0.1); }
+    50%       { box-shadow: 0 0 40px rgba(0,212,255,0.7), inset 0 0 30px rgba(0,212,255,0.2); }
+  }
+
+  .app-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    color: #fff;
+    text-shadow: 0 0 15px rgba(0,212,255,0.8);
+  }
+
+  .app-subtitle {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 3px;
+    margin-top: 6px;
+    text-transform: uppercase;
+  }
+
+  /* Status bar */
+  .status-bar {
+    width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    flex-shrink: 0;
+    animation: blink 2s ease-in-out infinite;
+    box-shadow: 0 0 8px var(--green);
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: 0.3; }
+  }
+
+  .status-text { color: var(--text); flex: 1; }
+  .status-source { color: var(--accent); font-size: 10px; word-break: break-all; }
+
+  /* Cards */
+  .card {
+    width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .card-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .card-header-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent2);
+    box-shadow: 0 0 6px var(--accent2);
+  }
+
+  /* File rows */
+  .file-row {
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid var(--border);
+    transition: background 0.2s;
+  }
+
+  .file-row:last-child { border-bottom: none; }
+  .file-row:hover { background: rgba(0,212,255,0.04); }
+
+  .file-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+
+  .file-icon.ak  { background: rgba(0,212,255,0.12); border: 1px solid rgba(0,212,255,0.3); }
+  .file-icon.rsg { background: rgba(255,107,0,0.12); border: 1px solid rgba(255,107,0,0.3); }
+
+  .file-info { flex: 1; min-width: 0; }
+
+  .file-name {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .file-desc {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .file-badge {
+    font-size: 9px;
+    padding: 3px 7px;
+    border-radius: 4px;
+    font-family: 'Share Tech Mono', monospace;
+    letter-spacing: 1px;
+    flex-shrink: 0;
+  }
+
+  .file-badge.ak  { background: rgba(0,212,255,0.15); color: var(--accent); border: 1px solid rgba(0,212,255,0.3); }
+  .file-badge.rsg { background: rgba(255,107,0,0.15); color: var(--accent2); border: 1px solid rgba(255,107,0,0.3); }
+
+  /* Main download button */
+  .btn-download {
+    width: 100%;
+    padding: 18px;
+    background: linear-gradient(135deg, rgba(0,212,255,0.15), rgba(0,212,255,0.05));
+    border: 2px solid var(--accent);
+    border-radius: 12px;
+    color: #fff;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    transition: all 0.25s;
+    box-shadow: var(--glow);
+    position: relative;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .btn-download::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(0,212,255,0.3), transparent);
+    opacity: 0;
+    transition: opacity 0.25s;
+  }
+
+  .btn-download:hover::before,
+  .btn-download:active::before { opacity: 1; }
+
+  .btn-download:active {
+    transform: scale(0.97);
+    box-shadow: 0 0 40px rgba(0,212,255,0.7);
+  }
+
+  .btn-download.loading {
+    pointer-events: none;
+    border-color: var(--accent2);
+    box-shadow: var(--glow2);
+  }
+
+  .btn-icon { font-size: 20px; position: relative; z-index: 1; }
+  .btn-text { position: relative; z-index: 1; }
+
+  /* Individual download buttons */
+  .btn-solo {
+    flex: 1;
+    padding: 13px 10px;
+    border-radius: 10px;
+    border: 1px solid;
+    background: transparent;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .btn-solo.ak {
+    border-color: rgba(0,212,255,0.5);
+    color: var(--accent);
+  }
+  .btn-solo.ak:hover, .btn-solo.ak:active {
+    background: rgba(0,212,255,0.12);
+    box-shadow: 0 0 15px rgba(0,212,255,0.3);
+  }
+
+  .btn-solo.rsg {
+    border-color: rgba(255,107,0,0.5);
+    color: var(--accent2);
+  }
+  .btn-solo.rsg:hover, .btn-solo.rsg:active {
+    background: rgba(255,107,0,0.12);
+    box-shadow: 0 0 15px rgba(255,107,0,0.3);
+  }
+
+  .btn-row {
+    width: 100%;
+    display: flex;
+    gap: 10px;
+  }
+
+  /* Log */
+  .log-box {
+    width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .log-body {
+    padding: 12px 14px;
+    min-height: 90px;
+    max-height: 160px;
+    overflow-y: auto;
+    font-size: 11px;
+    line-height: 1.8;
+  }
+
+  .log-line { display: flex; gap: 8px; }
+  .log-ts   { color: var(--muted); flex-shrink: 0; }
+  .log-msg.ok   { color: var(--green); }
+  .log-msg.err  { color: #ff4466; }
+  .log-msg.info { color: var(--accent); }
+  .log-msg.warn { color: var(--accent2); }
+
+  /* Spinner */
+  .spinner {
+    width: 18px;
+    height: 18px;
+    border: 2px solid rgba(0,212,255,0.3);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: none;
+  }
+
+  .btn-download.loading .spinner { display: block; }
+  .btn-download.loading .btn-icon { display: none; }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Footer */
+  .footer {
+    text-align: center;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    padding-top: 4px;
+  }
+
+  /* Progress bar */
+  .progress-wrap {
+    width: 100%;
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+    display: none;
+  }
+
+  .progress-wrap.show { display: block; }
+
+  .progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--green));
+    border-radius: 2px;
+    width: 0%;
+    transition: width 0.4s ease;
+    box-shadow: 0 0 8px var(--accent);
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: #0d1f35;
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    padding: 12px 20px;
+    font-size: 12px;
+    color: var(--text);
+    white-space: nowrap;
+    transition: transform 0.35s cubic-bezier(.34,1.56,.64,1);
+    z-index: 100;
+    box-shadow: var(--glow);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .toast.err { border-color: #ff4466; box-shadow: 0 0 20px rgba(255,68,102,0.4); }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <div class="header">
+    <div class="header-icon">🛰️</div>
+    <div class="app-title">AK-RSGA</div>
+    <div class="app-title" style="font-size:16px; font-weight:400; color:var(--accent); margin-top:4px;">DOWNLOADER</div>
+    <div class="app-subtitle">NOAA SWPC · Space Weather Data</div>
+  </div>
+
+  <div class="status-bar">
+    <div class="status-dot"></div>
+    <div>
+      <div class="status-text">Data Source</div>
+      <div class="status-source">ftp.swpc.noaa.gov/pub/latest</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-header-dot"></div>
+      Available Files
+    </div>
+    <div class="file-row">
+      <div class="file-icon ak">🌐</div>
+      <div class="file-info">
+        <div class="file-name">AK.txt</div>
+        <div class="file-desc">Geomagnetic K-index (Alaska)</div>
+      </div>
+      <div class="file-badge ak">TXT</div>
+    </div>
+    <div class="file-row">
+      <div class="file-icon rsg">☀️</div>
+      <div class="file-info">
+        <div class="file-name">RSGA.txt</div>
+        <div class="file-desc">Solar &amp; Geophysical Activity Report</div>
+      </div>
+      <div class="file-badge rsg">TXT</div>
+    </div>
+  </div>
+
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-bar" id="progressBar"></div>
+  </div>
+
+  <button class="btn-download" id="btnMain" onclick="downloadBoth()">
+    <div class="spinner"></div>
+    <span class="btn-icon">⬇</span>
+    <span class="btn-text">AK-RSGA Download</span>
+  </button>
+
+  <div class="btn-row">
+    <button class="btn-solo ak" onclick="downloadFile('AK')">⬇ AK.txt</button>
+    <button class="btn-solo rsg" onclick="downloadFile('RSGA')">⬇ RSGA.txt</button>
+  </div>
+
+  <div class="log-box">
+    <div class="card-header">
+      <div class="card-header-dot"></div>
+      Activity Log
+    </div>
+    <div class="log-body" id="logBody">
+      <div class="log-line">
+        <span class="log-ts">[INIT]</span>
+        <span class="log-msg info">AK-RSGA Downloader ready.</span>
+      </div>
+      <div class="log-line">
+        <span class="log-ts">[INFO]</span>
+        <span class="log-msg info">Tap a button to fetch NOAA SWPC files.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">NOAA SWPC · FTP LATEST · v1.0</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const FILES = {
+    AK:   'ftp://ftp.swpc.noaa.gov/pub/latest/AK.txt',
+    RSGA: 'ftp://ftp.swpc.noaa.gov/pub/latest/RSGA.txt',
+  };
+
+  // HTTPS mirrors via NOAA's HTTPS endpoint
+  const HTTPS = {
+    AK:   'https://services.swpc.noaa.gov/text/ak-index.txt',
+    RSGA: 'https://services.swpc.noaa.gov/text/wwv.txt',
+  };
+
+  // CORS proxies to try in order
+  const PROXIES = [
+    (url) => `https://corsproxy.io/?${encodeURIComponent(url)}`,
+    (url) => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
+  ];
+
+  function log(msg, type = 'info') {
+    const lb = document.getElementById('logBody');
+    const ts = new Date().toLocaleTimeString('en-GB', { hour12: false });
+    const line = document.createElement('div');
+    line.className = 'log-line';
+    line.innerHTML = `<span class="log-ts">[${ts}]</span><span class="log-msg ${type}">${msg}</span>`;
+    lb.appendChild(line);
+    lb.scrollTop = lb.scrollHeight;
+  }
+
+  function showToast(msg, isErr = false) {
+    const t = document.getElementById('toast');
+    t.textContent = (isErr ? '⚠ ' : '✓ ') + msg;
+    t.className = 'toast show' + (isErr ? ' err' : '');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.className = 'toast', 3000);
+  }
+
+  function setProgress(pct) {
+    const w = document.getElementById('progressWrap');
+    const b = document.getElementById('progressBar');
+    if (pct === null) { w.classList.remove('show'); b.style.width = '0%'; return; }
+    w.classList.add('show');
+    b.style.width = pct + '%';
+  }
+
+  function setLoading(on) {
+    const btn = document.getElementById('btnMain');
+    btn.classList.toggle('loading', on);
+  }
+
+  async function fetchWithFallback(key) {
+    const httpsUrl = HTTPS[key];
+
+    // 1. Try direct HTTPS (NOAA SWPC services)
+    try {
+      log(`Requesting ${key}.txt via HTTPS...`, 'info');
+      const r = await fetch(httpsUrl);
+      if (r.ok) {
+        const text = await r.text();
+        log(`${key}.txt fetched via HTTPS (${text.length} bytes)`, 'ok');
+        return { text, source: httpsUrl };
+      }
+    } catch (e) { /* try next */ }
+
+    // 2. Try CORS proxies
+    for (const proxyFn of PROXIES) {
+      const proxyUrl = proxyFn(FILES[key]);
+      try {
+        log(`Trying proxy for ${key}.txt...`, 'warn');
+        const r = await fetch(proxyUrl);
+        if (r.ok) {
+          const text = await r.text();
+          log(`${key}.txt fetched via proxy (${text.length} bytes)`, 'ok');
+          return { text, source: FILES[key] };
+        }
+      } catch (e) { /* continue */ }
+    }
+
+    throw new Error(`Could not fetch ${key}.txt`);
+  }
+
+  function triggerDownload(filename, content) {
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href     = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
+  }
+
+  async function downloadFile(key) {
+    log(`Starting download: ${key}.txt`, 'info');
+    try {
+      const { text } = await fetchWithFallback(key);
+      triggerDownload(`${key}.txt`, text);
+      log(`${key}.txt saved successfully.`, 'ok');
+      showToast(`${key}.txt downloaded!`);
+    } catch (e) {
+      log(`ERROR: ${e.message}`, 'err');
+      showToast(e.message, true);
+      // Fallback: open FTP link directly
+      log(`Trying direct FTP link for ${key}.txt...`, 'warn');
+      window.open(FILES[key], '_blank');
+    }
+  }
+
+  async function downloadBoth() {
+    setLoading(true);
+    setProgress(0);
+    log('=== AK-RSGA Download started ===', 'info');
+
+    const keys = ['AK', 'RSGA'];
+    const results = [];
+
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i];
+      try {
+        const { text } = await fetchWithFallback(key);
+        triggerDownload(`${key}.txt`, text);
+        results.push({ key, ok: true });
+      } catch (e) {
+        log(`ERROR: ${e.message}`, 'err');
+        results.push({ key, ok: false, err: e.message });
+        // Last resort: open FTP
+        window.open(FILES[key], '_blank');
+      }
+      setProgress(((i + 1) / keys.length) * 100);
+      await new Promise(r => setTimeout(r, 400));
+    }
+
+    const ok  = results.filter(r => r.ok).map(r => r.key);
+    const bad = results.filter(r => !r.ok).map(r => r.key);
+
+    if (ok.length === 2) {
+      log('=== All files downloaded successfully ===', 'ok');
+      showToast('AK.txt & RSGA.txt downloaded!');
+    } else if (ok.length === 1) {
+      log(`=== ${ok[0]}.txt OK · ${bad[0]}.txt failed ===`, 'warn');
+      showToast(`${ok[0]}.txt OK, ${bad[0]}.txt failed`, true);
+    } else {
+      log('=== Download failed. Check network. ===', 'err');
+      showToast('Download failed — check connection', true);
+    }
+
+    setTimeout(() => { setLoading(false); setProgress(null); }, 800);
+  }
+</script>
+</body>
+</html>
